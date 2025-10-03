@@ -1,0 +1,91 @@
+version: '3.8'
+
+services:
+  # RabbitMQ for Neutron
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: ovn-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: openstack
+      RABBITMQ_DEFAULT_PASS: password
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - ovn-net
+
+  # OVN Northbound Database
+  ovn-nb-db-server:
+    image: gitlab.b52.whitefiber.internal:5050/hpc/cloud/ovn-nb-db-server:2025.1-ubuntu-noble
+    container_name: ovn-nb-db-server
+    ports:
+      - "6641:6641"
+    volumes:
+      - ovn_data:/var/lib/ovn
+      - ./config/ovn-nb-db-server.conf:/etc/ovn/ovn-nb-db-server.conf:ro
+    command: ["ovsdb-server", "--remote=ptcp:6641:0.0.0.0", "/var/lib/ovn/ovnnb_db.db"]
+    networks:
+      - ovn-net
+
+  # OVN Southbound Database
+  ovn-sb-db-server:
+    image: gitlab.b52.whitefiber.internal:5050/hpc/cloud/ovn-sb-db-server:2025.1-ubuntu-noble
+    container_name: ovn-sb-db-server
+    ports:
+      - "6642:6642"
+    volumes:
+      - ovn_data:/var/lib/ovn
+      - ./config/ovn-sb-db-server.conf:/etc/ovn/ovn-sb-db-server.conf:ro
+    command: ["ovsdb-server", "--remote=ptcp:6642:0.0.0.0", "/var/lib/ovn/ovnsb_db.db"]
+    networks:
+      - ovn-net
+
+  # OVN Northd
+  ovn-northd:
+    image: gitlab.b52.whitefiber.internal:5050/hpc/cloud/ovn-northd:2025.1-ubuntu-noble
+    container_name: ovn-northd
+    volumes:
+      - ovn_data:/var/lib/ovn
+      - ./config/ovn-northd.conf:/etc/ovn/ovn-northd.conf:ro
+    command: ["ovn-northd", "--north-db=tcp:127.0.0.1:6641", "--south-db=tcp:127.0.0.1:6642"]
+    depends_on:
+      - ovn-nb-db-server
+      - ovn-sb-db-server
+    networks:
+      - ovn-net
+
+  # Neutron Server with OVN
+  neutron-server:
+    image: gitlab.b52.whitefiber.internal:5050/hpc/cloud/neutron-server:2025.1-ubuntu-noble
+    container_name: ovn-neutron-server
+    ports:
+      - "9696:9696"
+    volumes:
+      - ./config/neutron.conf:/etc/neutron/neutron.conf:ro
+      - ./config/ml2_conf.ini:/etc/neutron/plugins/ml2/ml2_conf.ini:ro
+      - neutron_data:/var/lib/neutron
+    environment:
+      - PYTHONPATH=/var/lib/kolla/venv/lib/python3.10/site-packages
+    command: ["neutron-server", "--config-file=/etc/neutron/neutron.conf", "--config-file=/etc/neutron/plugins/ml2/ml2_conf.ini"]
+    depends_on:
+      - rabbitmq
+      - ovn-nb-db-server
+      - ovn-sb-db-server
+    networks:
+      - ovn-net
+
+volumes:
+  rabbitmq_data:
+  ovn_data:
+  neutron_data:
+
+networks:
+  ovn-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+

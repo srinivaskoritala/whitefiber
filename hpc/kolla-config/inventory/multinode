@@ -1,0 +1,87 @@
+# Kolla Inventory for AI HPC Cluster
+# OpenStack + OVN + OVS Deployment
+
+[all:vars]
+ansible_user=ubuntu
+ansible_ssh_private_key_file=~/.ssh/id_rsa
+ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+
+# Controller Node
+[control]
+se-c1-18-cpu ansible_host=100.113.52.2 ansible_user=ubuntu
+
+# Compute Nodes with GPU Support
+[compute]
+gpu-node-1 ansible_host=95.134.198.146 ansible_user=root
+gpu-node-2 ansible_host=95.134.198.157 ansible_user=root
+
+# Network Nodes (using controller for now)
+[network]
+se-c1-18-cpu ansible_host=100.113.52.2 ansible_user=ubuntu
+
+# Storage Nodes (using controller for now)
+[storage]
+se-c1-18-cpu ansible_host=100.113.52.2 ansible_user=ubuntu
+
+# Monitoring Nodes (using controller for now)
+[monitoring]
+se-c1-18-cpu ansible_host=100.113.52.2 ansible_user=ubuntu
+
+# OVN Control Plane (on controller)
+[ovn-control]
+se-c1-18-cpu ansible_host=100.113.52.2 ansible_user=ubuntu
+
+# OVN Compute Nodes
+[ovn-compute]
+gpu-node-1 ansible_host=95.134.198.146 ansible_user=root
+gpu-node-2 ansible_host=95.134.198.157 ansible_user=root
+
+# Groups for specific services
+[keystone:children]
+control
+
+[glance:children]
+control
+
+[nova:children]
+control
+compute
+
+[neutron:children]
+control
+network
+compute
+
+[ovn:children]
+ovn-control
+ovn-compute
+
+[cinder:children]
+control
+storage
+
+[heat:children]
+control
+
+[magnum:children]
+control
+
+[octavia:children]
+control
+
+[prometheus:children]
+monitoring
+
+[grafana:children]
+monitoring
+
+[elasticsearch:children]
+monitoring
+
+[kibana:children]
+monitoring
+
+
+
+
+

@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  # OVN Controller
+  ovn-controller:
+    image: gitlab.b52.whitefiber.internal:5050/hpc/cloud/ovn-controller:2025.1-ubuntu-noble
+    container_name: ovn-controller
+    privileged: true
+    volumes:
+      - /var/run/openvswitch:/var/run/openvswitch
+      - ovn_data:/var/lib/ovn
+      - ./config/ovn-controller.conf:/etc/ovn/ovn-controller.conf:ro
+    environment:
+      - OVN_REMOTE=tcp:100.113.52.2:6642
+      - OVN_ENCAP_TYPE=geneve
+      - OVN_ENCAP_IP=100.77.145.62
+    command: ["ovn-controller", "--ovn-remote=tcp:100.113.52.2:6642", "--ovn-encap-type=geneve", "--ovn-encap-ip=100.77.145.62"]
+    networks:
+      - ovn-net
+
+volumes:
+  ovn_data:
+
+networks:
+  ovn-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16
+
+
